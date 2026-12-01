@@ -16,5 +16,8 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Offline demo
         run: python -m harness demo --yes --root /tmp/harness-demo
-      - name: Offline eval
-        run: python -m harness eval --k 1 --root /tmp/harness-eval
+      - name: Offline eval + gate
+        run: >
+          python -m harness eval --k 1 --models oracle,blind
+          --gate-model oracle --min-accuracy 1.0 --max-cost 0.01
+          --root /tmp/harness-eval

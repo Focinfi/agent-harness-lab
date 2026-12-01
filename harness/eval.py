@@ -837,6 +837,68 @@ def run_eval(
     return report
 
 
+@dataclass
+class GateResult:
+    passed: bool
+    model: str
+    accuracy: float
+    cost_usd: float
+    reasons: list[str] = field(default_factory=list)
+
+
+def check_gate(
+    report: dict[str, Any],
+    model: str,
+    min_accuracy: float = 0.0,
+    max_cost_usd: float = 0.0,
+) -> GateResult:
+    data = (report.get("models") or {}).get(model)
+    if data is None:
+        return GateResult(False, model, 0.0, 0.0, [f"model {model!r} is not in the report"])
+    accuracy = float(data.get("pass@1", 0.0))
+    cost = float(data.get("total_cost_usd", 0.0))
+    reasons: list[str] = []
+    if accuracy < min_accuracy:
+        reasons.append(f"accuracy {accuracy:.2f} < required {min_accuracy:.2f}")
+    if max_cost_usd > 0 and cost > max_cost_usd:
+        reasons.append(f"cost USD {cost:.4f} > allowed USD {max_cost_usd:.4f}")
+    return GateResult(not reasons, model, accuracy, cost, reasons)
+
+
+def format_summary(report: dict[str, Any], gate: GateResult | None = None) -> str:
+    lines = [
+        "## Agent harness eval",
+        "",
+        "| model | pass@1 | pass@k | runs | avg steps | avg tokens | cost USD |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for name, data in (report.get("models") or {}).items():
+        lines.append(
+            f"| {name} | {data.get('pass@1', 0):.2f} | {data.get('pass@k', 0):.2f} | "
+            f"{data.get('runs', 0)} | {data.get('avg_steps', 0)} | "
+            f"{data.get('avg_tokens', 0)} | {data.get('total_cost_usd', 0):.4f} |"
+        )
+    if gate is not None:
+        lines += [
+            "",
+            f"**Gate {gate.model}: {'PASS' if gate.passed else 'FAIL'}** "
+            f"(accuracy {gate.accuracy:.2f}, cost USD {gate.cost_usd:.4f})",
+        ]
+        for reason in gate.reasons:
+            lines.append(f"- {reason}")
+    return "\n".join(lines) + "\n"
+
+
+def write_github_summary(text: str) -> Path | None:
+    target = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not target:
+        return None
+    path = Path(target)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(text)
+    return path
+
+
 def _summarize(
     records: list[EvalRecord],
     tasks: list[EvalTask],

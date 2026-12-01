@@ -29,7 +29,14 @@ from .config import (
     resolve_model_config,
 )
 from .context import ContextBuilder
-from .eval import default_tasks, hard_tasks, run_eval
+from .eval import (
+    check_gate,
+    default_tasks,
+    format_summary,
+    hard_tasks,
+    run_eval,
+    write_github_summary,
+)
 from .llm import LLMError, OpenAICompatClient
 from .loop import SYSTEM_PROMPT, AgentLoop, LoopConfig
 from .investigate import (
@@ -691,6 +698,24 @@ def cmd_eval(args: argparse.Namespace) -> int:
         print()
         print("example failure caught by the grader (blind):")
         print(textwrap.indent(failures[0]["detail"][:400], "  "))
+
+    gate = None
+    if args.gate_model:
+        gate = check_gate(report, args.gate_model, args.min_accuracy, args.max_cost)
+        print()
+        print(f"gate model : {gate.model}")
+        print(f"accuracy   : {gate.accuracy:.2f} (min {args.min_accuracy:.2f})")
+        print(f"cost       : USD {gate.cost_usd:.4f} (max {args.max_cost:.4f})")
+        print("GATE       : " + ("PASS" if gate.passed else "FAIL"))
+        for reason in gate.reasons:
+            print(f"  - {reason}")
+
+    summary_path = write_github_summary(format_summary(report, gate))
+    if summary_path:
+        print(f"summary    : {summary_path}")
+
+    if gate is not None and not gate.passed:
+        return 1
     return 0
 
 
@@ -888,6 +913,9 @@ def build_parser() -> argparse.ArgumentParser:
     ev.add_argument("--live", action="store_true", help="also run the configured real model")
     ev.add_argument("--suite", choices=["easy", "hard", "all"], default="easy", help="task suite (hard requires --live)")
     ev.add_argument("--only", default=None, help="run a single task id")
+    ev.add_argument("--gate-model", default=None, help="fail the command if this model misses the thresholds")
+    ev.add_argument("--min-accuracy", type=float, default=0.0)
+    ev.add_argument("--max-cost", type=float, default=0.0, help="max total USD for the gated model")
     _add_model_args(ev, thinking=True)
     allow_root_after_command(ev)
     ev.set_defaults(func=cmd_eval)

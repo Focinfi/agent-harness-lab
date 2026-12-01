@@ -154,7 +154,7 @@ OpenAI 的 tool 消息必须跟在带 <code>tool_call_id</code> 的 assistant �
 |---|---|
 | 离线 demo | 6 步完成，5 次工具调用，tokens ≈1.8k / 24，测试 PASS |
 | 硬杀恢复 | 第 3 步后 <code>os._exit(137)</code>，resume 后继续到第 6 步，测试 PASS，消息数 11 与未崩溃时一致 |
-| 单测 | 94 个测试全部通过（含 HTTP 客户端、崩溃恢复两个集成测试） |
+| 单测 | 101 个测试全部通过（含 HTTP 客户端、崩溃恢复两个集成测试） |
 | 评测 | oracle pass@1 = 1.00；lazy = 0.00；blind = 0.00 |
 | 真实链路（mock 端点） | model-check PASS；run 3 步完成 read → patch → 验证；workspace 测试 PASS |
 | 真实模型（deepseek-flash） | model-check PASS（793ms）；单任务 6 步 / 7 次工具调用 / 7268→375 tokens / 约 $0.0026；easy 3 任务、hard 8 任务均 pass@1 = 1.00 |
@@ -163,6 +163,7 @@ OpenAI 的 tool 消息必须跟在带 <code>tool_call_id</code> 的 assistant �
 | 人工复核 + ROI | pending → approved，最终 case 带 reviewer/note；1000 案/月净省约 ¥99,960 |
 | 复核 Webhook | HTTP 审批：pending → approved，reviewer=web-analyst，median 0.28 min |
 | OTel + 成本预算 | 单 run 导出 16 spans / traceId 32；$0.0001 预算在 1 步内停止，未执行工具 |
+| CI 评测门禁 | oracle 1.00 通过（exit 0）；blind 0.00 失败（exit 1），结果写入 GitHub Job Summary |
 
 评测明细（k=2，3 个任务；数字来自一次实测，耗时会随机器变化）：
 
@@ -633,6 +634,44 @@ python -m harness report <run_id> --out .harness/report.html
 
 自包含 HTML（无 JS、无外部资源，约 8.5 KB）：状态卡片、逐步时间线、工具调用参数、最终答案。可以直接贴进工单或面试时打开。
 
+## CI 评测门禁
+
+评测不只是一个报告，它应该能卡住合并。
+
+~~~bash
+python -m harness eval --k 1 --models oracle,blind \
+  --gate-model oracle --min-accuracy 1.0 --max-cost 0.01
+~~~
+
+~~~text
+gate model : oracle
+accuracy   : 1.00 (min 1.00)
+cost       : USD 0.0000 (max 0.0100)
+GATE       : PASS
+~~~
+
+把 gate 换成 blind，命令会以 exit code 1 结束：
+
+~~~text
+gate model : blind
+accuracy   : 0.00 (min 0.50)
+GATE       : FAIL
+  - accuracy 0.00 < required 0.50
+~~~
+
+### GitHub Actions
+
+- <code>.github/workflows/ci.yml</code>：每次 push / PR 跑单测、离线 demo、离线 eval + gate；失败直接红。
+- 结果自动写进 <code>GITHUB_STEP_SUMMARY</code>，Actions 页面能看到 Markdown 表格。
+- <code>.github/workflows/live-eval.yml</code>：手动触发，需要仓库 Secrets 里配 <code>DEEPSEEK_API_KEY</code>；跑 easy suite，门槛 accuracy ≥ 0.90、cost ≤ $0.05。
+
+### 设计取舍
+
+- gate 只对**指定模型**生效，避免 oracle 和 blind 混在一起时误伤；
+- accuracy 和 cost 是两个独立阈值，任一不满足都失败；
+- 阈值由调用方传，不写死在代码里——不同团队的容忍度不一样；
+- 没有接 GitHub Checks API，先用 exit code + summary，够用。
+
 ## 目录结构
 
 ~~~text
@@ -662,15 +701,17 @@ agent-harness-lab/
 ├── docs/
 │   ├── design.md        # 设计细节
 │   └── alert-triage-sop.md # 业务 SOP 与决策 rubric
-├── tests/               # 94 个测试
-└── .github/workflows/ci.yml
+├── tests/               # 101 个测试
+└── .github/workflows/
+    ├── ci.yml
+    └── live-eval.yml
 ~~~
 
 ---
 
 ## 路线图
 
-按 16 周计划推进，当前是 **v0.9（+ 可观测性 / 成本预算 / HTML 报告）**：
+按 16 周计划推进，当前是 **v1.0（+ CI 评测门禁）**：
 
 - [x] agent loop + 工具 + 上下文 + 状态 + 权限 + trace + eval
 - [x] 崩溃恢复（硬杀 + resume）
@@ -686,7 +727,7 @@ agent-harness-lab/
 - [x] 可观测性：OTLP/JSON 导出 + 单 run HTML 报告 + 成本预算
 - [x] W2：MCP server / client，把真实系统接进来（stdio + tools 能力）
 - [ ] W3：向量检索 + 长记忆，替换当前的启发式摘要
-- [ ] W5：eval 接入 CI，作为合并门禁
+- [x] W5：eval 接入 CI，作为合并门禁（阈值 + exit code + Job Summary）
 - [ ] W6：OpenTelemetry 导出 + 成本看板
 - [ ] W7：supervisor / worker / judge 多 Agent 对比实验
 - [ ] Web UI：trace 回放与单步执行

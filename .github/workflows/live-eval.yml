@@ -1,0 +1,29 @@
+name: live-eval
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deepseek:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.DEEPSEEK_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Live eval (DeepSeek)
+        if: env.HAS_KEY == 'true'
+        env:
+          HARNESS_PROVIDER: deepseek
+          HARNESS_MODEL: deepseek-flash
+          HARNESS_THINKING: disabled
+          HARNESS_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: >
+          python -m harness eval --live --suite easy --models deepseek --k 1
+          --gate-model deepseek --min-accuracy 0.9 --max-cost 0.05
+          --root /tmp/live-eval
+      - name: Missing secret
+        if: env.HAS_KEY != 'true'
+        run: echo "Add DEEPSEEK_API_KEY to repository secrets, then rerun this workflow."
