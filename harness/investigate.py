@@ -95,6 +95,8 @@ class Investigation:
     steps: int
     tokens_in: int
     tokens_out: int
+    cache_hit_tokens: int
+    cache_miss_tokens: int
     cost_usd: float
     duration_ms: int
     evidence_count: int = 0
@@ -110,6 +112,8 @@ class Investigation:
             "steps": self.steps,
             "tokens_in": self.tokens_in,
             "tokens_out": self.tokens_out,
+            "cache_hit_tokens": self.cache_hit_tokens,
+            "cache_miss_tokens": self.cache_miss_tokens,
             "cost_usd": self.cost_usd,
             "duration_ms": self.duration_ms,
             "evidence_count": self.evidence_count,
@@ -158,6 +162,7 @@ def run_investigation(
     prices: tuple[float, float] = (0.3, 1.2),
     review_mode: str = "auto",
     max_cost_usd: float = 0.0,
+    cache_hit_price: float = 0.0,
 ) -> Investigation:
     if review_mode not in ("auto", "queue"):
         raise ValueError("review_mode must be auto or queue")
@@ -193,6 +198,7 @@ def run_investigation(
                 budget_tokens=16_000,
                 price_per_million_in=prices[0],
                 price_per_million_out=prices[1],
+                price_per_million_cache_hit=cache_hit_price,
                 terminal_tools=("submit_case",),
                 max_cost_usd=max_cost_usd,
             ),
@@ -214,6 +220,8 @@ def run_investigation(
             steps=0,
             tokens_in=0,
             tokens_out=0,
+            cache_hit_tokens=0,
+            cache_miss_tokens=0,
             cost_usd=0.0,
             duration_ms=int((time.time() - started) * 1000),
             error=str(exc),
@@ -255,6 +263,8 @@ def run_investigation(
         steps=state.step,
         tokens_in=summary["tokens_in"],
         tokens_out=summary["tokens_out"],
+        cache_hit_tokens=summary.get("cache_hit_tokens", 0),
+        cache_miss_tokens=summary.get("cache_miss_tokens", 0),
         cost_usd=summary["cost_usd"],
         duration_ms=int((time.time() - started) * 1000),
         evidence_count=len(case.get("evidence") or []) if case else 0,

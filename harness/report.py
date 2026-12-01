@@ -93,6 +93,14 @@ def render_report(run_id: str, tracer: Tracer, store: RunStore, out_path: Path) 
         ("steps", state.step),
         ("tokens in", summary["tokens_in"]),
         ("tokens out", summary["tokens_out"]),
+        (
+            "cache hit",
+            (
+                f"{summary.get('cache_hit_tokens', 0) / (summary.get('cache_hit_tokens', 0) + summary.get('cache_miss_tokens', 0)):.0%}"
+                if (summary.get("cache_hit_tokens", 0) + summary.get("cache_miss_tokens", 0))
+                else "n/a"
+            ),
+        ),
         ("cost usd", f"{summary['cost_usd']:.4f}"),
         ("tool calls", summary["tool_calls"]),
         ("denials", summary["policy_denials"]),

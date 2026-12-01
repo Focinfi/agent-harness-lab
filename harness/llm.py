@@ -227,12 +227,22 @@ class OpenAICompatClient:
         content = _content_to_text(message.get("content")).strip()
         final = content if content and not calls else None
         usage = data.get("usage") or {}
+        prompt_tokens = int(usage.get("prompt_tokens", 0) or 0)
+        details = usage.get("prompt_tokens_details") or {}
+        cache_hit = int(
+            usage.get("prompt_cache_hit_tokens", details.get("cached_tokens", 0)) or 0
+        )
+        cache_miss = int(usage.get("prompt_cache_miss_tokens", 0) or 0)
+        if cache_hit and not cache_miss:
+            cache_miss = max(0, prompt_tokens - cache_hit)
         return LLMResponse(
             final=final,
             tool_calls=calls,
             usage=Usage(
-                tokens_in=int(usage.get("prompt_tokens", 0) or 0),
+                tokens_in=prompt_tokens,
                 tokens_out=int(usage.get("completion_tokens", 0) or 0),
+                cache_hit_tokens=cache_hit,
+                cache_miss_tokens=cache_miss,
             ),
             latency_ms=latency_ms,
             reasoning=str(message.get("reasoning_content") or ""),

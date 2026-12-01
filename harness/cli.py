@@ -100,6 +100,7 @@ def _loop(
     prices: tuple[float, float] = (0.0, 0.0),
     tools: ToolRegistry | None = None,
     max_cost_usd: float = 0.0,
+    cache_hit_price: float = 0.0,
 ) -> AgentLoop:
     store, tracer, policy, audit = _build(workspace, root, mode, ask)
     return AgentLoop(
@@ -113,6 +114,7 @@ def _loop(
             budget_tokens=12_000,
             price_per_million_in=prices[0],
             price_per_million_out=prices[1],
+            price_per_million_cache_hit=cache_hit_price,
             max_cost_usd=max_cost_usd,
         ),
         builder=ContextBuilder(SYSTEM_PROMPT, budget_tokens=12_000),
@@ -132,6 +134,11 @@ def _describe_run(state, summary: dict[str, Any]) -> None:
     print(f"status     : {state.status}   steps: {state.step}")
     print(f"workspace  : {state.workspace}")
     print(f"tokens     : in={summary['tokens_in']} out={summary['tokens_out']}")
+    cache_hit = summary.get("cache_hit_tokens", 0)
+    cache_miss = summary.get("cache_miss_tokens", 0)
+    if cache_hit or cache_miss:
+        rate = cache_hit / (cache_hit + cache_miss)
+        print(f"cache      : hit={cache_hit} miss={cache_miss} ({rate:.0%})")
     print(f"tools      : {summary['tool_calls']} calls, {summary['policy_denials']} denials")
     print("cost       : " + f"{summary.get('cost_usd', 0.0):.6f}")
     print(f"compactions: {summary['compactions']}")
@@ -207,6 +214,7 @@ def cmd_resume(args: argparse.Namespace) -> int:
 
     mode = "auto" if args.yes else "ask"
     prices = (0.0, 0.0)
+    cache_hit_price = 0.0
     if args.scripted:
         llm = _demo_llm()
     else:
@@ -217,9 +225,19 @@ def cmd_resume(args: argparse.Namespace) -> int:
             config.thinking = args.thinking
         llm = OpenAICompatClient.from_config(config)
         prices = (config.price_in, config.price_out)
+        cache_hit_price = config.price_cache_hit
         print(f"model    : {config.provider}/{config.model} @ {config.base_url}")
 
-    loop = _loop(workspace, root, llm, mode, ask=(mode == "ask"), max_steps=args.max_steps, prices=prices)
+    loop = _loop(
+        workspace,
+        root,
+        llm,
+        mode,
+        ask=(mode == "ask"),
+        max_steps=args.max_steps,
+        prices=prices,
+        cache_hit_price=cache_hit_price,
+    )
     state = loop.run(state.task, workspace, run_id=args.run_id, resume=True)
     summary = loop.tracer.summary(state.run_id)
     _print_header("resumed run")
@@ -274,6 +292,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         prices=(config.price_in, config.price_out),
         tools=registry,
         max_cost_usd=args.max_cost,
+        cache_hit_price=config.price_cache_hit,
     )
     try:
         state = loop.run(args.task, workspace)
@@ -390,10 +409,16 @@ def cmd_investigate(args: argparse.Namespace) -> int:
         prices=(config.price_in, config.price_out),
         review_mode=args.review,
         max_cost_usd=args.max_cost,
+        cache_hit_price=config.price_cache_hit,
     )
     _print_header("investigation")
     print(f"status   : {result.status}   steps: {result.steps}")
     print(f"tokens   : in={result.tokens_in} out={result.tokens_out}")
+    cache_tokens = getattr(result, "cache_hit_tokens", 0)
+    miss_tokens = getattr(result, "cache_miss_tokens", 0)
+    if cache_tokens or miss_tokens:
+        rate = cache_tokens / (cache_tokens + miss_tokens)
+        print(f"cache    : hit={cache_tokens} miss={miss_tokens} ({rate:.0%})")
     print("cost     : " + f"{result.cost_usd:.6f}")
     print(f"review   : {result.review_id or '(none)'}")
     if result.error:
@@ -678,10 +703,20 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
     max_steps = 16 if suite in ("hard", "all") else 10
     prices = (0.0, 0.0)
+    cache_hit_price = 0.0
     if args.live:
         prices = (config.price_in, config.price_out)
+        cache_hit_price = config.price_cache_hit
     print(f"running {len(tasks)} tasks x {len(models)} models x k={args.k} (suite={suite}, max_steps={max_steps}) ...")
-    report = run_eval(root, k=args.k, models=models, tasks=tasks, max_steps=max_steps, prices=prices)
+    report = run_eval(
+        root,
+        k=args.k,
+        models=models,
+        tasks=tasks,
+        max_steps=max_steps,
+        prices=prices,
+        cache_hit_price=cache_hit_price,
+    )
     print()
     print(f"{'model':<12} {'pass@1':>8} {'pass@k':>8} {'runs':>5} {'avg_steps':>10} {'avg_tokens':>11} {'cost':>10}")
     print("-" * 72)

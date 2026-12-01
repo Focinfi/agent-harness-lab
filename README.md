@@ -154,7 +154,7 @@ OpenAI 的 tool 消息必须跟在带 <code>tool_call_id</code> 的 assistant �
 |---|---|
 | 离线 demo | 6 步完成，5 次工具调用，tokens ≈1.8k / 24，测试 PASS |
 | 硬杀恢复 | 第 3 步后 <code>os._exit(137)</code>，resume 后继续到第 6 步，测试 PASS，消息数 11 与未崩溃时一致 |
-| 单测 | 101 个测试全部通过（含 HTTP 客户端、崩溃恢复两个集成测试） |
+| 单测 | 106 个测试全部通过（含 HTTP 客户端、崩溃恢复两个集成测试） |
 | 评测 | oracle pass@1 = 1.00；lazy = 0.00；blind = 0.00 |
 | 真实链路（mock 端点） | model-check PASS；run 3 步完成 read → patch → 验证；workspace 测试 PASS |
 | 真实模型（deepseek-flash） | model-check PASS（793ms）；单任务 6 步 / 7 次工具调用 / 7268→375 tokens / 约 $0.0026；easy 3 任务、hard 8 任务均 pass@1 = 1.00 |
@@ -164,6 +164,7 @@ OpenAI 的 tool 消息必须跟在带 <code>tool_call_id</code> 的 assistant �
 | 复核 Webhook | HTTP 审批：pending → approved，reviewer=web-analyst，median 0.28 min |
 | OTel + 成本预算 | 单 run 导出 16 spans / traceId 32；$0.0001 预算在 1 步内停止，未执行工具 |
 | CI 评测门禁 | oracle 1.00 通过（exit 0）；blind 0.00 失败（exit 1），结果写入 GitHub Job Summary |
+| 上下文缓存 | 76% hit；单案 $0.00165 vs 无缓存 $0.00361，省 54% |
 
 评测明细（k=2，3 个任务；数字来自一次实测，耗时会随机器变化）：
 
@@ -672,6 +673,43 @@ GATE       : FAIL
 - 阈值由调用方传，不写死在代码里——不同团队的容忍度不一样；
 - 没有接 GitHub Checks API，先用 exit code + summary，够用。
 
+## 上下文缓存：76% 命中，成本减半
+
+DeepSeek 会自动做前缀缓存，但 API 返回的 <code>prompt_cache_hit_tokens</code> / <code>prompt_cache_miss_tokens</code> 以前被我们忽略了——所有 input 都按 cache miss 计价，成本被高估了将近一倍。
+
+现在 usage 解析、计价、trace、HTML 报告都区分 hit 和 miss。
+
+实测 alert_006：
+
+~~~text
+steps     : 4
+tokens in : 8674   (hit 6656 / miss 2018, 77%)
+tokens out: 839
+cost      : $0.001651
+~~~
+
+同一组 token 如果全部按 miss 计：
+
+~~~text
+8674 / 1M * $0.30 + 839 / 1M * $1.20 = $0.003609
+~~~
+
+**实际省了 54%。** 命中率高是因为 system prompt、5 个 MCP 工具 schema 和前面的消息构成稳定前缀，后续 step 直接复用。
+
+### 配置
+
+| 变量 | 含义 | DeepSeek 默认 |
+|---|---|---|
+| <code>HARNESS_PRICE_IN</code> | cache miss 输入价 / 1M | 0.30 |
+| <code>HARNESS_PRICE_CACHE_HIT</code> | cache hit 输入价 / 1M | 0.006 |
+| <code>HARNESS_PRICE_OUT</code> | 输出价 / 1M | 1.20 |
+
+价格只是估算，真正账单以 provider 为准。trace 里每个 LLM span 都有 <code>cache_hit_tokens</code> / <code>cache_miss_tokens</code>，HTML 报告也加了命中率卡片。
+
+### 这为什么重要
+
+成本预算（<code>--max-cost</code>）现在按真实缓存价格计算。如果继续用“全 miss”计价，预算会比实际更早触发，或者反过来低估节省——两种都会让成本决策失真。
+
 ## 目录结构
 
 ~~~text
@@ -701,7 +739,7 @@ agent-harness-lab/
 ├── docs/
 │   ├── design.md        # 设计细节
 │   └── alert-triage-sop.md # 业务 SOP 与决策 rubric
-├── tests/               # 101 个测试
+├── tests/               # 106 个测试
 └── .github/workflows/
     ├── ci.yml
     └── live-eval.yml
@@ -711,7 +749,7 @@ agent-harness-lab/
 
 ## 路线图
 
-按 16 周计划推进，当前是 **v1.0（+ CI 评测门禁）**：
+按 16 周计划推进，当前是 **v1.1（+ 缓存感知的成本核算）**：
 
 - [x] agent loop + 工具 + 上下文 + 状态 + 权限 + trace + eval
 - [x] 崩溃恢复（硬杀 + resume）
@@ -725,6 +763,7 @@ agent-harness-lab/
 - [x] 人工复核队列：pending / approved / rejected / modified + 复核时长 + ROI
 - [x] HTTP Webhook：/decide + /queue + /metrics + Feishu 卡片回调
 - [x] 可观测性：OTLP/JSON 导出 + 单 run HTML 报告 + 成本预算
+- [x] 缓存感知计费：hit/miss 分开计费，trace 与报告展示命中率
 - [x] W2：MCP server / client，把真实系统接进来（stdio + tools 能力）
 - [ ] W3：向量检索 + 长记忆，替换当前的启发式摘要
 - [x] W5：eval 接入 CI，作为合并门禁（阈值 + exit code + Job Summary）

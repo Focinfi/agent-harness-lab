@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-harness-lab"
-version = "1.0.0"
+version = "1.1.0"
 description = "A small agent harness built from scratch: loop, tools, context, state, policy, trace, eval."
 readme = "README.md"
 requires-python = ">=3.10"

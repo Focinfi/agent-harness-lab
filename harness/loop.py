@@ -25,7 +25,7 @@ from .policy import AuditLog, Policy
 from .state import RunStore
 from .tools import ToolContext, ToolRegistry
 from .trace import Tracer
-from .types import Decision, LLMResponse, RunState, ToolCall, ToolResult
+from .types import Decision, LLMResponse, RunState, ToolCall, ToolResult, Usage
 
 SYSTEM_PROMPT = """You are a careful software engineering agent working inside a sandboxed workspace.
 
@@ -47,6 +47,7 @@ class LoopConfig:
     keep_last_turns: int = 6
     price_per_million_in: float = 0.0
     price_per_million_out: float = 0.0
+    price_per_million_cache_hit: float = 0.0
     # 0 means unlimited. The loop stops before running tools when exceeded.
     max_cost_usd: float = 0.0
     # A tool in this set ends the run when it returns ok. The tool result
@@ -54,10 +55,18 @@ class LoopConfig:
     terminal_tools: tuple[str, ...] = ()
 
 
-def estimate_cost(tokens_in: int, tokens_out: int, cfg: LoopConfig) -> float:
+def estimate_cost(usage: Usage, cfg: LoopConfig) -> float:
+    if usage.cache_hit_tokens or usage.cache_miss_tokens:
+        hit = usage.cache_hit_tokens
+        miss = max(usage.cache_miss_tokens, max(0, usage.tokens_in - hit))
+        return (
+            hit / 1_000_000 * cfg.price_per_million_cache_hit
+            + miss / 1_000_000 * cfg.price_per_million_in
+            + usage.tokens_out / 1_000_000 * cfg.price_per_million_out
+        )
     return (
-        tokens_in / 1_000_000 * cfg.price_per_million_in
-        + tokens_out / 1_000_000 * cfg.price_per_million_out
+        usage.tokens_in / 1_000_000 * cfg.price_per_million_in
+        + usage.tokens_out / 1_000_000 * cfg.price_per_million_out
     )
 
 
@@ -133,9 +142,7 @@ class AgentLoop:
             started = time.time()
             response: LLMResponse = self.llm.complete(built.messages, self.tools.specs())
             duration_ms = int((time.time() - started) * 1000)
-            call_cost = estimate_cost(
-                response.usage.tokens_in, response.usage.tokens_out, self.config
-            )
+            call_cost = estimate_cost(response.usage, self.config)
             spent = round(float(state.meta.get("cost_usd", 0.0)) + call_cost, 6)
             state.meta["cost_usd"] = spent
             self.tracer.emit(
@@ -145,6 +152,8 @@ class AgentLoop:
                 duration_ms=duration_ms,
                 tokens_in=response.usage.tokens_in,
                 tokens_out=response.usage.tokens_out,
+                cache_hit_tokens=response.usage.cache_hit_tokens,
+                cache_miss_tokens=response.usage.cache_miss_tokens,
                 cost_usd=round(call_cost, 6),
                 context_tokens=built.stats.after_tokens,
                 tool_calls=len(response.tool_calls),

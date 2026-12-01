@@ -128,6 +128,17 @@ class LLMHttpTest(unittest.TestCase):
         self.assertIn("hello", state.final or "")
         self.assertEqual(requests[1]["messages"][-1]["role"], "tool")
 
+    def test_usage_parses_cache_tokens(self):
+        response = completion(content="ok")
+        response["usage"].update(
+            {"prompt_cache_hit_tokens": 80, "prompt_cache_miss_tokens": 20}
+        )
+        with MockServer([(200, response)]) as server:
+            client = OpenAICompatClient(base_url=server.base_url, api_key="test", model="mock")
+            result = client.complete([{"role": "user", "content": "hi"}], [])
+        self.assertEqual(result.usage.cache_hit_tokens, 80)
+        self.assertEqual(result.usage.cache_miss_tokens, 20)
+
     def test_empty_tool_arguments_become_empty_object(self):
         response = completion(tool_calls=[{"id": "c", "name": "list_dir", "arguments": {}}])
         response["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] = ""

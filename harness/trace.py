@@ -62,6 +62,8 @@ class Tracer:
             "compactions": kinds.get("compact", 0),
             "tokens_in": sum(int(r.get("tokens_in", 0) or 0) for r in llm),
             "tokens_out": sum(int(r.get("tokens_out", 0) or 0) for r in llm),
+            "cache_hit_tokens": sum(int(r.get("cache_hit_tokens", 0) or 0) for r in llm),
+            "cache_miss_tokens": sum(int(r.get("cache_miss_tokens", 0) or 0) for r in llm),
             "cost_usd": round(sum(float(r.get("cost_usd", 0) or 0) for r in llm), 6),
             "llm_ms": sum(int(r.get("duration_ms", 0) or 0) for r in llm),
             "tools": dict(tools),

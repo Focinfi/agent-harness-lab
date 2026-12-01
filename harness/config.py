@@ -30,8 +30,9 @@ class Preset:
     api_key_env: str
     max_tokens: int = 4096
     timeout_s: float = 180.0
-    price_in: float = 0.0  # USD per 1M input tokens
+    price_in: float = 0.0  # USD per 1M input tokens (cache miss)
     price_out: float = 0.0  # USD per 1M output tokens
+    price_cache_hit: float = 0.0  # USD per 1M cached input tokens
 
 
 # Pricing below is a rough estimate for cost display only. Always confirm on the
@@ -46,6 +47,7 @@ PRESETS: dict[str, Preset] = {
         timeout_s=300.0,
         price_in=0.30,
         price_out=1.20,
+        price_cache_hit=0.006,
     ),
     "openai": Preset(
         base_url="https://api.openai.com/v1",
@@ -55,6 +57,7 @@ PRESETS: dict[str, Preset] = {
         timeout_s=180.0,
         price_in=0.15,
         price_out=0.60,
+        price_cache_hit=0.075,
     ),
 }
 
@@ -69,6 +72,7 @@ class ModelConfig:
     timeout_s: float
     price_in: float
     price_out: float
+    price_cache_hit: float
     thinking: str = "auto"  # auto | enabled | disabled (DeepSeek only)
 
     @property
@@ -94,6 +98,7 @@ class ModelConfig:
             "thinking": self.thinking,
             "price_in": self.price_in,
             "price_out": self.price_out,
+            "price_cache_hit": self.price_cache_hit,
         }
 
 
@@ -184,6 +189,9 @@ def resolve_model_config(
         timeout_s=_float_env("HARNESS_TIMEOUT", preset.timeout_s if preset else 180.0),
         price_in=_float_env("HARNESS_PRICE_IN", preset.price_in if preset else 0.0),
         price_out=_float_env("HARNESS_PRICE_OUT", preset.price_out if preset else 0.0),
+        price_cache_hit=_float_env(
+            "HARNESS_PRICE_CACHE_HIT", preset.price_cache_hit if preset else 0.0
+        ),
         thinking=thinking,
     )
 

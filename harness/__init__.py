@@ -5,4 +5,4 @@ that every mechanism -- loop, tools, context, state, policy, trace, eval -- is
 visible and testable.
 """
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"

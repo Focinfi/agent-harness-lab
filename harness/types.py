@@ -15,6 +15,8 @@ def now_iso() -> str:
 class Usage:
     tokens_in: int = 0
     tokens_out: int = 0
+    cache_hit_tokens: int = 0
+    cache_miss_tokens: int = 0
 
     def add(self, other: "Usage") -> None:
         self.tokens_in += other.tokens_in

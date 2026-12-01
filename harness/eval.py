@@ -750,6 +750,7 @@ def run_eval(
     tasks: list[EvalTask] | None = None,
     max_steps: int = 10,
     prices: tuple[float, float] = (0.0, 0.0),
+    cache_hit_price: float = 0.0,
 ) -> dict[str, Any]:
     models = models or default_models()
     tasks = tasks or default_tasks()
@@ -789,6 +790,7 @@ def run_eval(
                         budget_tokens=16_000,
                         price_per_million_in=prices[0],
                         price_per_million_out=prices[1],
+                        price_per_million_cache_hit=cache_hit_price,
                     ),
                     builder=ContextBuilder(SYSTEM_PROMPT, budget_tokens=16_000, keep_last_turns=8),
                 )
