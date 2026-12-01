@@ -1,0 +1,164 @@
+{
+  "accounts": [
+    {
+      "id": "acct_1001",
+      "name": "Northwind Trading",
+      "risk_level": "low",
+      "created_at": "2024-03-11"
+    },
+    {
+      "id": "acct_2002",
+      "name": "Blue Harbor Ltd",
+      "risk_level": "medium",
+      "created_at": "2025-01-22"
+    },
+    {
+      "id": "acct_3003",
+      "name": "Unlabelled Wallet 0x9f",
+      "risk_level": "high",
+      "created_at": "2026-09-02"
+    },
+    {
+      "id": "acct_4004",
+      "name": "Silverline Payments",
+      "risk_level": "low",
+      "created_at": "2023-07-19"
+    }
+  ],
+  "transactions": [
+    {
+      "hash": "0x8f3a1c",
+      "from": "acct_1001",
+      "to": "acct_3003",
+      "amount": 125000,
+      "asset": "USDT",
+      "timestamp": "2026-11-18T02:14:00Z",
+      "status": "confirmed"
+    },
+    {
+      "hash": "0x2b7d44",
+      "from": "acct_3003",
+      "to": "acct_2002",
+      "amount": 48000,
+      "asset": "USDT",
+      "timestamp": "2026-11-18T02:31:00Z",
+      "status": "confirmed"
+    },
+    {
+      "hash": "0x9c01fe",
+      "from": "acct_2002",
+      "to": "acct_4004",
+      "amount": 12000,
+      "asset": "USDC",
+      "timestamp": "2026-11-19T09:05:00Z",
+      "status": "confirmed"
+    },
+    {
+      "hash": "0x51aa30",
+      "from": "acct_3003",
+      "to": "acct_1001",
+      "amount": 9000,
+      "asset": "USDT",
+      "timestamp": "2026-11-20T11:44:00Z",
+      "status": "confirmed"
+    },
+    {
+      "hash": "0x77be12",
+      "from": "acct_4004",
+      "to": "acct_3003",
+      "amount": 6400,
+      "asset": "USDT",
+      "timestamp": "2026-11-21T16:20:00Z",
+      "status": "pending"
+    },
+    {
+      "hash": "0x0d9c58",
+      "from": "acct_1001",
+      "to": "acct_2002",
+      "amount": 2100,
+      "asset": "USDT",
+      "timestamp": "2026-11-22T08:12:00Z",
+      "status": "confirmed"
+    },
+    {
+      "hash": "0xa3f902",
+      "from": "acct_2002",
+      "to": "acct_3003",
+      "amount": 30000,
+      "asset": "USDT",
+      "timestamp": "2026-11-23T19:47:00Z",
+      "status": "confirmed"
+    },
+    {
+      "hash": "0xc8d611",
+      "from": "acct_3003",
+      "to": "acct_4004",
+      "amount": 27500,
+      "asset": "USDT",
+      "timestamp": "2026-11-24T04:03:00Z",
+      "status": "confirmed"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "alert_001",
+      "rule": "large_transfer",
+      "severity": "high",
+      "status": "open",
+      "account": "acct_1001",
+      "tx_hash": "0x8f3a1c",
+      "created_at": "2026-11-18T02:15:00Z",
+      "summary": "125,000 USDT transferred to a wallet created three months ago."
+    },
+    {
+      "id": "alert_002",
+      "rule": "structuring",
+      "severity": "high",
+      "status": "open",
+      "account": "acct_3003",
+      "tx_hash": "0xa3f902",
+      "created_at": "2026-11-23T19:49:00Z",
+      "summary": "Repeated transfers just below the 30,000 reporting threshold."
+    },
+    {
+      "id": "alert_003",
+      "rule": "velocity",
+      "severity": "medium",
+      "status": "open",
+      "account": "acct_2002",
+      "tx_hash": "0x9c01fe",
+      "created_at": "2026-11-19T09:10:00Z",
+      "summary": "Six outgoing transfers within four hours."
+    },
+    {
+      "id": "alert_004",
+      "rule": "round_trip",
+      "severity": "medium",
+      "status": "escalated",
+      "account": "acct_1001",
+      "tx_hash": "0x51aa30",
+      "created_at": "2026-11-20T12:00:00Z",
+      "summary": "Funds returned from the flagged wallet within 48 hours."
+    },
+    {
+      "id": "alert_005",
+      "rule": "sanctions_hint",
+      "severity": "high",
+      "status": "closed",
+      "account": "acct_4004",
+      "tx_hash": "0x77be12",
+      "created_at": "2026-11-21T16:25:00Z",
+      "summary": "Counterparty matched a weak sanctions name hint; reviewed and cleared."
+    },
+    {
+      "id": "alert_006",
+      "rule": "dormant_activation",
+      "severity": "low",
+      "status": "closed",
+      "account": "acct_4004",
+      "tx_hash": "0xc8d611",
+      "created_at": "2026-11-24T04:10:00Z",
+      "summary": "Dormant account resumed activity with a small transfer."
+    }
+  ]
+}
