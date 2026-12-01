@@ -2,9 +2,25 @@
 
 > **Agent = Model + Harness。** 模型决定「会不会」，Harness 决定「能不能稳定、安全、可回滚地上生产」。
 
+[![ci](https://github.com/Focinfi/agent-harness-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/Focinfi/agent-harness-lab/actions/workflows/ci.yml)
+[![python](https://img.shields.io/badge/python-3.10%2B-3776AB)](https://www.python.org/)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 一个**不依赖任何 Agent 框架、只用 Python 标准库**实现的 Agent Harness。它把「Agent 为什么不稳定」拆成七个可以单独测试、单独替换的部件：循环、工具、上下文、状态、权限、追踪、评测。
 
 这不是一个产品，也不是又一个 LangChain 套壳。它是一个**可读的参考实现 + 可复现的实验台**：每一个失败模式都有对应的代码和测试。
+
+## 从这里开始
+
+| 我想… | 去哪 |
+|---|---|
+| 先跑起来 | 下面的「60 秒跑起来」 |
+| 理解整体架构 | <code>docs/architecture.md</code> |
+| 跟读代码 | <code>docs/code-tour.md</code>（10 个站点） |
+| 按天学习 | <code>docs/study-plan.md</code>（7 天） |
+| 动手练 | <code>labs/README.md</code>（3 个 Lab） |
+| 看业务案例 | <code>docs/alert-triage-sop.md</code> |
+| 看设计取舍 | <code>docs/design.md</code> |
 
 ---
 
@@ -154,7 +170,7 @@ OpenAI 的 tool 消息必须跟在带 <code>tool_call_id</code> 的 assistant �
 |---|---|
 | 离线 demo | 6 步完成，5 次工具调用，tokens ≈1.8k / 24，测试 PASS |
 | 硬杀恢复 | 第 3 步后 <code>os._exit(137)</code>，resume 后继续到第 6 步，测试 PASS，消息数 11 与未崩溃时一致 |
-| 单测 | 106 个测试全部通过（含 HTTP 客户端、崩溃恢复两个集成测试） |
+| 单测 | 106 个核心测试（+ 3 个 Lab）全部通过（含 HTTP 客户端、崩溃恢复两个集成测试） |
 | 评测 | oracle pass@1 = 1.00；lazy = 0.00；blind = 0.00 |
 | 真实链路（mock 端点） | model-check PASS；run 3 步完成 read → patch → 验证；workspace 测试 PASS |
 | 真实模型（deepseek-flash） | model-check PASS（793ms）；单任务 6 步 / 7 次工具调用 / 7268→375 tokens / 约 $0.0026；easy 3 任务、hard 8 任务均 pass@1 = 1.00 |
@@ -737,9 +753,14 @@ agent-harness-lab/
 ├── examples/broken_calc/ # demo 用的坏仓库
 ├── examples/chain_data/  # MCP demo 数据集
 ├── docs/
-│   ├── design.md        # 设计细节
+│   ├── architecture.md  # 组件、数据流、不变量
+│   ├── code-tour.md     # 10 个跟读站点
+│   ├── study-plan.md    # 7 天学习计划
+│   ├── tour-answers.md  # 导览参考答案
+│   ├── design.md        # 设计取舍
 │   └── alert-triage-sop.md # 业务 SOP 与决策 rubric
-├── tests/               # 106 个测试
+├── labs/                # 3 个动手练习（默认失败）
+├── tests/               # 106 个核心测试（+ 3 个 Lab）
 └── .github/workflows/
     ├── ci.yml
     └── live-eval.yml
@@ -749,7 +770,7 @@ agent-harness-lab/
 
 ## 路线图
 
-按 16 周计划推进，当前是 **v1.1（+ 缓存感知的成本核算）**：
+按 16 周计划推进，当前是 **v1.2（+ 架构文档 / 代码导览 / 动手 Lab）**：
 
 - [x] agent loop + 工具 + 上下文 + 状态 + 权限 + trace + eval
 - [x] 崩溃恢复（硬杀 + resume）
@@ -764,6 +785,7 @@ agent-harness-lab/
 - [x] HTTP Webhook：/decide + /queue + /metrics + Feishu 卡片回调
 - [x] 可观测性：OTLP/JSON 导出 + 单 run HTML 报告 + 成本预算
 - [x] 缓存感知计费：hit/miss 分开计费，trace 与报告展示命中率
+- [x] 可学习性：architecture / code-tour / study-plan / 3 个 Lab
 - [x] W2：MCP server / client，把真实系统接进来（stdio + tools 能力）
 - [ ] W3：向量检索 + 长记忆，替换当前的启发式摘要
 - [x] W5：eval 接入 CI，作为合并门禁（阈值 + exit code + Job Summary）
