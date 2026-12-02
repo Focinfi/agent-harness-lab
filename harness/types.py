@@ -91,7 +91,7 @@ class Decision:
 class RunState:
     run_id: str
     task: str
-    status: str  # running | done | failed | max_steps
+    status: str  # running | done | max_steps | budget_exceeded
     step: int
     messages: list[dict[str, Any]]
     workspace: str
