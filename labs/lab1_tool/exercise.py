@@ -3,14 +3,17 @@ from __future__ import annotations
 
 from typing import Any
 
-from harness.tools import Tool, ToolContext
+from harness.tools import safe_path, Tool, ToolContext, ToolError
 
 
 def build_count_lines_tool() -> Tool:
     def handler(args: dict[str, Any], ctx: ToolContext) -> str:
-        # TODO: resolve the path with safe_path, check it is a file,
-        # read it and return "<n> lines".
-        raise NotImplementedError("implement count_lines")
+        path = safe_path(ctx.workspace, args["path"])
+        if not path.is_file():
+            raise ToolError("not_found", f"file not found: {args['path']}")
+        with path.open("r", encoding="utf-8", errors="replace") as handle:
+            return f"{sum(1 for _ in handle)} lines"    
+
 
     return Tool(
         name="count_lines",
