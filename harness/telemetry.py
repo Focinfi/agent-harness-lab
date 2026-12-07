@@ -70,7 +70,7 @@ def build_otlp(run_id: str, records: list[dict[str, Any]]) -> dict[str, Any]:
                 _attr("run.status", last.get("status", "unknown")),
                 _attr("run.steps", max(int(r.get("step", 0)) for r in run_records)),
             ],
-            "status": {"code": 2 if last.get("status") in ("failed", "budget_exceeded") else 1},
+            "status": {"code": 1 if last.get("status") == "done" else 2},
         }
     ]
 

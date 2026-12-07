@@ -57,3 +57,24 @@ class TelemetryTest(unittest.TestCase):
 
     def test_unknown_run_is_empty(self):
         self.assertEqual(build_otlp("missing", RECORDS), {"resourceSpans": []})
+
+    def test_done_run_is_ok(self):
+        records = [
+            {"ts": "2026-12-01T10:00:00+00:00", "run_id": "run-x", "step": 0, "kind": "run_start"},
+            {"ts": "2026-12-01T10:00:02+00:00", "run_id": "run-x", "step": 1, "kind": "finish", "status": "done"},
+        ]
+        root = build_otlp("run-x", records)["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+        self.assertEqual(root["status"]["code"], 1)
+
+    def test_unfinished_run_is_an_error(self):
+        records = [
+            {"ts": "2026-12-01T10:00:00+00:00", "run_id": "run-x", "step": 0, "kind": "run_start"},
+            {"ts": "2026-12-01T10:00:02+00:00", "run_id": "run-x", "step": 1, "kind": "finish", "status": "max_steps"},
+        ]
+        root = build_otlp("run-x", records)["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+        self.assertEqual(root["status"]["code"], 2)
+
+    def test_run_without_final_status_is_an_error(self):
+        records = [{"ts": "2026-12-01T10:00:02+00:00", "run_id": "run-x", "step": 1, "kind": "llm"}]
+        root = build_otlp("run-x", records)["resourceSpans"][0]["scopeSpans"][0]["spans"][0]
+        self.assertEqual(root["status"]["code"], 2)
