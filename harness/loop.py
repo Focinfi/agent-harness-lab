@@ -247,6 +247,7 @@ class AgentLoop:
             workspace=Path(state.workspace),
             run_id=state.run_id,
             step=state.step,
+            allowed_modules=self.policy.config.allowed_modules,
         )
 
         if tool is None:

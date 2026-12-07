@@ -49,6 +49,20 @@ class PolicyTest(unittest.TestCase):
         ok = self.policy(mode="auto").decide(self.tools["run_tests"], {"command": "python -m unittest"})
         self.assertEqual(ok.level, "allow")
 
+    def test_exec_chaining_is_denied(self):
+        decision = self.policy(mode="auto").decide(
+            self.tools["run_tests"], {"command": "python -m unittest; echo pwned"}
+        )
+        self.assertEqual(decision.level, "deny")
+        self.assertIn("not allowed", decision.reason)
+
+    def test_module_allowlist_is_configurable_without_drift(self):
+        policy = self.policy(mode="auto", allowed_modules=("pytest",))
+        ok = policy.decide(self.tools["run_tests"], {"command": "python -m pytest -q"})
+        denied = policy.decide(self.tools["run_tests"], {"command": "python -m unittest"})
+        self.assertEqual(ok.level, "allow")
+        self.assertEqual(denied.level, "deny")
+
     def test_write_denied_patterns_block_tests(self):
         policy = self.policy(mode="auto", deny_write_patterns=("tests/*",))
         write = policy.decide(self.tools["write_file"], {"path": "tests/test_x.py", "content": "x"})

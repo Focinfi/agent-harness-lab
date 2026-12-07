@@ -123,3 +123,17 @@ class ToolsTest(unittest.TestCase):
         bad = self.call("run_tests", {"command": "python -c \"print(1)\""})
         self.assertFalse(bad.ok)
         self.assertEqual(bad.error_code, "command_not_allowed")
+
+    def test_shell_chaining_cannot_pass_the_allowlist(self):
+        # A string-prefix check used to accept this: the command starts with
+        # "python -m unittest". The structural parser sees the module token
+        # "unittest;" and rejects it before anything runs.
+        result = self.call("run_tests", {"command": "python -m unittest; echo pwned"})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error_code, "command_not_allowed")
+        self.assertIn("unittest;", result.content)
+
+    def test_other_binaries_are_rejected(self):
+        result = self.call("run_tests", {"command": "bash -c \"rm -rf /\""})
+        self.assertFalse(result.ok)
+        self.assertEqual(result.error_code, "command_not_allowed")

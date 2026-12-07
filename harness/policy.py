@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .tools import Tool, ToolError, safe_path
+from .tools import ALLOWED_MODULES, Tool, ToolError, parse_command, safe_path
 from .types import Decision, now_iso
 
 DEFAULT_DENY_PATTERNS = (
@@ -35,11 +35,10 @@ class PolicyConfig:
     allowed_tools: tuple[str, ...] | None = None
     deny_patterns: tuple[str, ...] = DEFAULT_DENY_PATTERNS
     deny_write_patterns: tuple[str, ...] = ()
-    allowed_command_prefixes: tuple[str, ...] = (
-        "python -m unittest",
-        "python -m pytest",
-        "python -m compileall",
-    )
+    # Exec tools may only run `python -m <module>`. These are module names, not
+    # command prefixes: the check is structural (tools.parse_command), so no
+    # string can smuggle extra commands past it.
+    allowed_modules: tuple[str, ...] = ALLOWED_MODULES
 
 
 class AuditLog:
@@ -91,14 +90,12 @@ class Policy:
 
         if tool.risk == "exec":
             command = str(args.get("command", "python -m unittest discover -s tests -q"))
-            canonical = command.strip()
-            if canonical.split()[:1] in (["python"], ["python3"], ["py"]):
-                canonical = " ".join(["python"] + canonical.split()[1:])
-            if not canonical.startswith(self.config.allowed_command_prefixes):
-                return Decision(
-                    "deny",
-                    "command not in allowlist: " + ", ".join(self.config.allowed_command_prefixes),
-                )
+            try:
+                parse_command(command, self.config.allowed_modules)
+            except ToolError as exc:
+                # Same parser the exec tool uses, so the verdict here and the
+                # behaviour there cannot drift apart.
+                return Decision("deny", exc.message)
 
         if tool.risk in ("write", "exec"):
             if self.config.mode == "auto":
