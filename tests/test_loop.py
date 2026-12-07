@@ -37,6 +37,43 @@ class CostlyModel:
         )
 
 
+class TruncatedModel:
+    """First answer hits max_tokens, the second one finishes."""
+
+    name = "truncated"
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def complete(self, messages, tools):
+        self.calls += 1
+        if self.calls == 1:
+            return LLMResponse(
+                final="The bug is in subtra",
+                tool_calls=[],
+                usage=Usage(1, 1),
+                finish_reason="length",
+            )
+        return LLMResponse(
+            final="The bug is in subtract().",
+            tool_calls=[],
+            usage=Usage(1, 1),
+            finish_reason="stop",
+        )
+
+
+class AlwaysTruncatedModel:
+    name = "always-truncated"
+
+    def complete(self, messages, tools):
+        return LLMResponse(
+            final="half an answer",
+            tool_calls=[],
+            usage=Usage(1, 1),
+            finish_reason="length",
+        )
+
+
 class LoopTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -124,6 +161,21 @@ class LoopTest(unittest.TestCase):
         state = loop.run("fix the bug", self.ws)
         again = loop.run(state.task, self.ws, run_id=state.run_id, resume=True)
         self.assertEqual(again.step, state.step)
+
+    def test_truncated_final_is_not_a_completion(self):
+        loop = self.make_loop(TruncatedModel())
+        state = loop.run("explain the bug", self.ws)
+        self.assertEqual(state.status, "done")
+        self.assertEqual(state.step, 2)
+        self.assertIn("subtract()", state.final or "")
+        kinds = [r["kind"] for r in self.tracer.read(state.run_id)]
+        self.assertEqual(kinds.count("truncated_final"), 1)
+
+    def test_endless_truncation_hits_max_steps_instead_of_lying(self):
+        loop = self.make_loop(AlwaysTruncatedModel(), max_steps=3)
+        state = loop.run("never finishes", self.ws)
+        self.assertEqual(state.status, "max_steps")
+        self.assertIsNone(state.final)
 
     def test_budget_stops_before_running_tools(self):
         loop = self.make_loop(CostlyModel(), max_steps=5, prices=(1.0, 0.0), max_cost=0.5)

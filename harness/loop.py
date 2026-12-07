@@ -182,6 +182,31 @@ class AgentLoop:
                 )
                 break
 
+            if response.finish_reason == "length" and response.final:
+                # A truncated answer is not an answer. Asking the model to keep
+                # going is cheaper and safer than reporting half a sentence as
+                # `done`; max_steps still bounds the retries. Only responses
+                # without tool calls can reach here (final is None when any
+                # tool call is present), so the call/result pairing is intact.
+                state.messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "Your previous answer was cut off by the output token limit. "
+                            "Continue from where you stopped, or give a shorter answer."
+                        ),
+                    }
+                )
+                self.store.save(state)
+                self.tracer.emit(
+                    "truncated_final",
+                    state.run_id,
+                    state.step,
+                    finish_reason=response.finish_reason,
+                    final=response.final,
+                )
+                continue
+
             if response.final:
                 state.status = "done"
                 state.final = response.final
